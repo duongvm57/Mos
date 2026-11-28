@@ -1,0 +1,48 @@
+name: Build App
+
+on:
+  push:
+    branches:
+      - feat/hid-side-button-bridge
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Run decoder tests
+        run: |
+          xcodebuild -project Mos.xcodeproj -scheme Debug -destination 'platform=macOS' \
+            -derivedDataPath build/test \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            test -only-testing:MosTests/HIDSideButtonReportDecoderTests
+
+      - name: Build Mos.app (Release, ad-hoc signed)
+        run: |
+          xcodebuild -project Mos.xcodeproj -scheme Debug -configuration Release \
+            -destination 'platform=macOS' -derivedDataPath build/release \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            build
+
+      - name: Package
+        run: |
+          APP=$(find build/release/Build/Products/Release -maxdepth 1 -name "Mos.app" | head -1)
+          test -n "$APP"
+          codesign --force --deep --sign - "$APP"
+          ditto -c -k --keepParent "$APP" Mos.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mos-app
+          path: Mos.zip

@@ -190,6 +190,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         LogiCenter.shared.stop()
         ScrollCore.shared.disable()
         ButtonCore.shared.disable()
+        HIDSideButtonBridge.shared.stop()
         // 写入尚未 flush 的脏配置组
         Options.shared.flushPendingSaves()
     }
@@ -201,6 +202,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if authorized {
             ScrollCore.shared.enable()
             ButtonCore.shared.enable()
+            HIDSideButtonBridge.shared.start()
             LogiCenter.shared.start()
         }
         switch prompt {
@@ -232,6 +234,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.post(name: .mosAccessibilityPermissionLost, object: nil)
         ScrollCore.shared.disable()
         ButtonCore.shared.disable()
+        HIDSideButtonBridge.shared.stop()
         InputProcessor.shared.clearActiveBindings()
         LogiCenter.shared.stop()
     }
