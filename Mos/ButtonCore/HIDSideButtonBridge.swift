@@ -100,6 +100,8 @@ final class HIDSideButtonBridge {
     private var manager: IOHIDManager?
     private var contexts: [IOHIDDevice: DeviceContext] = [:]
     private(set) var isActive = false
+    /// 未获 "输入监控" 授权时轮询, 授权后自动重启 (无需用户重启 Mos)
+    private var accessRetryTimer: Timer?
 
     /// 补发按键事件 (测试可替换)
     var emit: (_ button: Int, _ down: Bool) -> Void = HIDSideButtonBridge.postMouseButton
@@ -109,11 +111,12 @@ final class HIDSideButtonBridge {
     func start() {
         guard !isActive else { return }
         // 读取原始 input report 需要 "输入监控" 权限; 未授权时 IOHIDManagerOpen 返回 kIOReturnNotPermitted。
-        // 只请求一次: 系统会弹窗并将 Mos 加入 "输入监控" 列表, 用户授权后需重启 Mos 生效。
+        // 未授权时请求一次 (系统将 Mos 加入 "输入监控" 列表), 并轮询直到授权后自动重启桥接。
+        var accessGranted = true
         if #available(macOS 10.15, *) {
             if IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) != kIOHIDAccessTypeGranted {
-                let granted = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
-                NSLog("HIDSideButtonBridge: Input Monitoring access requested, granted=\(granted)")
+                accessGranted = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
+                NSLog("HIDSideButtonBridge: Input Monitoring access requested, granted=\(accessGranted)")
             }
         }
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
@@ -145,9 +148,30 @@ final class HIDSideButtonBridge {
         self.manager = manager
         isActive = true
         NSLog("HIDSideButtonBridge enabled")
+        if !accessGranted {
+            scheduleAccessRetry()
+        }
+    }
+
+    private func scheduleAccessRetry() {
+        guard #available(macOS 10.15, *) else { return }
+        accessRetryTimer?.invalidate()
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] timer in
+            guard let self = self, self.isActive else { timer.invalidate(); return }
+            guard IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted else { return }
+            NSLog("HIDSideButtonBridge: Input Monitoring granted, restarting")
+            timer.invalidate()
+            self.accessRetryTimer = nil
+            self.stop()
+            self.start()
+        }
+        accessRetryTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
     }
 
     func stop() {
+        accessRetryTimer?.invalidate()
+        accessRetryTimer = nil
         guard isActive, let manager = manager else { return }
         for device in Array(contexts.keys) {
             deviceRemoved(device)
