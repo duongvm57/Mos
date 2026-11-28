@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,3 +50,14 @@ jobs:
         with:
           name: Mos-app
           path: Mos.zip
+
+      - name: Publish release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="4.2.1-hid.${{ github.run_number }}"
+          gh release create "$TAG" Mos.zip -R "${{ github.repository }}" \
+            --target "${{ github.sha }}" --latest \
+            --title "Mos 4.2.1 + Bluetooth side buttons (build ${{ github.run_number }})" \
+            --notes "Mos 4.2.1 kèm hỗ trợ nút bên hông cho chuột Bluetooth chỉ khai báo 3 nút (Delux M729DB, Mi Silent). Cài bằng: bash scripts/install-fork.sh"
