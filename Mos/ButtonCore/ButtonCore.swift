@@ -105,6 +105,7 @@ class ButtonCore {
                     for: .listenOnly
                 )
                 isActive = true
+                HIDSideButtonBridge.shared.start()
             } catch {
                 dispatchInterceptor?.stop()
                 primaryObservationInterceptor?.stop()
@@ -124,6 +125,7 @@ class ButtonCore {
             dispatchInterceptor = nil
             primaryObservationInterceptor = nil
             InputProcessor.shared.clearActiveBindings()
+            HIDSideButtonBridge.shared.stop()
             isActive = false
         }
     }
