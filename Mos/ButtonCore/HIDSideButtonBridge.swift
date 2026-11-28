@@ -108,6 +108,14 @@ final class HIDSideButtonBridge {
 
     func start() {
         guard !isActive else { return }
+        // 读取原始 input report 需要 "输入监控" 权限; 未授权时 IOHIDManagerOpen 返回 kIOReturnNotPermitted。
+        // 只请求一次: 系统会弹窗并将 Mos 加入 "输入监控" 列表, 用户授权后需重启 Mos 生效。
+        if #available(macOS 10.15, *) {
+            if IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) != kIOHIDAccessTypeGranted {
+                let granted = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
+                NSLog("HIDSideButtonBridge: Input Monitoring access requested, granted=\(granted)")
+            }
+        }
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         let matching: [[String: Any]] = HIDSideButtonDevice.supported.map {
             [
